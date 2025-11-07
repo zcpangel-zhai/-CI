@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>年度最佳优秀建议评选系统</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- 统一的 Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#64748b',
+                        accent: '#3b82f6',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                        light: '#f8fafc',
+                        dark: '#0f172a'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .transition-all-300 {
+                transition: all 0.3s ease;
+            }
+            .card {
+                @apply bg-white rounded-xl shadow-md p-6 transition-all-300;
+            }
+            .btn {
+                @apply px-5 py-2 rounded-lg font-medium transition-all-300 focus:outline-none focus:ring-2 focus:ring-offset-2;
+            }
+            .btn-primary {
+                @apply bg-primary text-white hover:bg-primary/90 focus:ring-primary/50;
+            }
+            .btn-secondary {
+                @apply bg-gray-200 text-gray-800 hover:bg-gray-300 focus:ring-gray-400;
+            }
+            .btn-danger {
+                @apply bg-danger text-white hover:bg-danger/90 focus:ring-danger/50;
+            }
+            .input-range {
+                @apply w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer;
+            }
+            .input-range::-webkit-slider-thumb {
+                @apply appearance-none w-6 h-6 rounded-full bg-primary cursor-pointer shadow-md;
+            }
+            .progress-step {
+                @apply w-8 h-8 rounded-full flex items-center justify-center font-medium transition-all-300;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <!-- 登录页面 -->
+    <div id="login-page" class="min-h-screen flex items-center justify-center p-4">
+        <div class="card w-full max-w-md">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary mb-4">
+                    <i class="fa fa-trophy text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-800">年度最佳优秀建议评选</h1>
+                <p class="text-gray-500 mt-1">请登录以开始评分</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">评委姓名</label>
+                    <input type="text" id="login-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入您的姓名">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">身份验证</label>
+                    <div class="flex">
+                        <input type="password" id="login-password" class="flex-1 px-4 py-2 border border-gray-300 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入密码">
+                        <button id="toggle-auth" class="bg-gray-200 px-4 py-2 border border-l-0 border-gray-300 rounded-r-lg hover:bg-gray-300 transition-all-300">
+                            <i class="fa fa-eye-slash text-gray-600"></i>
+                        </button>
+                    </div>
+                    <!-- 已移除密码提示文字 -->
+                </div>
+                
+                <button id="login-btn" class="btn btn-primary w-full mt-4">
+                    <i class="fa fa-sign-in mr-2"></i>登录系统
+                </button>
+            </div>
+            
+            <div id="login-error" class="mt-4 text-sm text-danger text-center hidden">
+                <i class="fa fa-exclamation-circle mr-1"></i>
+                <span>登录失败，请检查姓名和密码</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 评分页面 (初始隐藏) -->
+    <div id="rating-page" class="hidden">
+        <!-- 顶部导航 -->
+        <header class="bg-primary text-white shadow-md">
+            <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+                <h1 class="text-xl font-bold flex items-center">
+                    <i class="fa fa-trophy mr-2"></i>
+                    年度最佳优秀建议评选
+                </h1>
+                <div class="flex items-center space-x-4">
+                    <span id="current-user" class="font-medium flex items-center">
+                        <i class="fa fa-user-circle mr-1"></i>
+                        <span></span>
+                    </span>
+                    <button id="logout-btn" class="btn bg-white/20 hover:bg-white/30">
+                        <i class="fa fa-sign-out mr-1"></i> 退出
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 进度指示器 -->
+        <div class="bg-white border-b border-gray-200 py-4">
+            <div class="container mx-auto px-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <span class="text-sm font-medium text-gray-500">当前进度：</span>
+                        <span id="progress-text" class="ml-2 text-sm font-medium text-primary">1/12</span>
+                    </div>
+                    <div class="w-full max-w-2xl hidden md:block">
+                        <div class="flex justify-between relative">
+                            <div class="absolute top-1/2 left-0 right-0 h-1 bg-gray-200 -translate-y-1/2 z-0"></div>
+                            <div id="progress-bar" class="absolute top-1/2 left-0 h-1 bg-primary -translate-y-1/2 z-10 transition-all-300" style="width: 8%"></div>
+                            
+                            <!-- 动态生成进度步骤 -->
+                            <div id="progress-steps" class="relative z-20 w-full flex justify-between">
+                                <!-- 步骤会通过JS动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主要内容 -->
+        <main class="container mx-auto px-4 py-8">
+            <div class="max-w-3xl mx-auto">
+                <!-- 建议评分卡片 -->
+                <div class="card">
+                    <div class="mb-6">
+                        <div class="flex justify-between items-start">
+                            <h2 class="text-2xl font-bold text-gray-800" id="suggestion-title">建议 #1</h2>
+                            <span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium" id="suggestion-id">ID: 001</span>
+                        </div>
+                        <p class="text-gray-600 mt-2" id="suggestion-description">这是第1个入围建议的详细描述内容，评委需要根据质量合规提升和费用降低两个维度进行评分。</p>
+                    </div>
+                    
+                    <div class="space-y-8">
+                        <!-- 质量合规提升评分 -->
+                        <div>
+                            <label class="block text-lg font-medium text-gray-700 mb-3">
+                                1. 质量合规提升
+                            </label>
+                            <div class="px-4 py-5 bg-gray-50 rounded-lg">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm text-gray-500">评分：1分 (最低)</span>
+                                    <span class="text-xl font-bold text-primary" id="quality-score-display">5</span>
+                                    <span class="text-sm text-gray-500">10分 (最高)</span>
+                                </div>
+                                <input type="range" id="quality-score" class="input-range" min="1" max="10" step="0.1" value="5">
+                                <div class="flex justify-between mt-2 text-xs text-gray-500">
+                                    <span>合规性差，质量无提升</span>
+                                    <span>一般水平</span>
+                                    <span>合规性优秀，质量显著提升</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 费用降低评分 -->
+                        <div>
+                            <label class="block text-lg font-medium text-gray-700 mb-3">
+                                2. 费用降低
+                            </label>
+                            <div class="px-4 py-5 bg-gray-50 rounded-lg">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm text-gray-500">评分：1分 (最低)</span>
+                                    <span class="text-xl font-bold text-primary" id="cost-score-display">5</span>
+                                    <span class="text-sm text-gray-500">10分 (最高)</span>
+                                </div>
+                                <input type="range" id="cost-score" class="input-range" min="1" max="10" step="0.1" value="5">
+                                <div class="flex justify-between mt-2 text-xs text-gray-500">
+                                    <span>无费用降低效果</span>
+                                    <span>有一定费用降低</span>
+                                    <span>费用显著降低</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 评语 -->
+                        <div>
+                            <label class="block text-lg font-medium text-gray-700 mb-3">
+                                3. 评语 (可选)
+                            </label>
+                            <textarea id="comment" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" rows="3" placeholder="请输入您的评语..."></textarea>
+                        </div>
+                        
+                        <!-- 操作按钮 -->
+                        <div class="flex justify-end pt-4 border-t border-gray-100">
+                            <button id="next-btn" class="btn btn-primary">
+                                提交并继续
+                                <i class="fa fa-arrow-right ml-2"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 完成页面 (初始隐藏) -->
+    <div id="complete-page" class="hidden min-h-screen">
+        <!-- 顶部导航 -->
+        <header class="bg-primary text-white shadow-md">
+            <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+                <h1 class="text-xl font-bold flex items-center">
+                    <i class="fa fa-trophy mr-2"></i>
+                    年度最佳优秀建议评选
+                </h1>
+                <div class="flex items-center space-x-4">
+                    <span id="complete-user" class="font-medium flex items-center">
+                        <i class="fa fa-user-circle mr-1"></i>
+                        <span></span>
+                    </span>
+                    <button id="complete-logout-btn" class="btn bg-white/20 hover:bg-white/30">
+                        <i class="fa fa-sign-out mr-1"></i> 退出
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主要内容 -->
+        <main class="container mx-auto px-4 py-12">
+            <div class="max-w-2xl mx-auto text-center">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-success/10 text-success mb-6">
+                    <i class="fa fa-check text-3xl"></i>
+                </div>
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">评分已完成！</h2>
+                <p class="text-gray-600 mb-8">感谢您完成所有建议的评分工作，您的评分已成功提交。</p>
+                
+                <div class="card mb-8">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">评分统计</h3>
+                    <div class="grid grid-cols-2 gap-6">
+                        <div>
+                            <div class="text-sm text-gray-500 mb-1">总评分项目</div>
+                            <div class="text-2xl font-bold text-primary">12 项</div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500 mb-1">完成时间</div>
+                            <div class="text-lg font-medium text-gray-800" id="complete-time"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="admin-section" class="hidden">
+                    <button id="view-results-btn" class="btn btn-primary">
+                        <i class="fa fa-bar-chart mr-2"></i>查看汇总结果
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 管理员结果页面 (初始隐藏) -->
+    <div id="results-page" class="hidden">
+        <!-- 顶部导航 -->
+        <header class="bg-primary text-white shadow-md">
+            <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+                <h1 class="text-xl font-bold flex items-center">
+                    <i class="fa fa-trophy mr-2"></i>
+                    年度最佳优秀建议评选 - 结果汇总
+                </h1>
+                <div class="flex items-center space-x-4">
+                    <span class="font-medium flex items-center">
+                        <i class="fa fa-user-circle mr-1"></i>
+                        管理员
+                    </span>
+                    <button id="results-logout-btn" class="btn bg-white/20 hover:bg-white/30">
+                        <i class="fa fa-sign-out mr-1"></i> 退出
+                    </button>
+                    <button id="back-to-complete-btn" class="btn btn-secondary">
+                        <i class="fa fa-arrow-left mr-1"></i> 返回
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主要内容 -->
+        <main class="container mx-auto px-4 py-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- 左侧排名 -->
+                <div class="lg:col-span-1">
+                    <div class="card sticky top-4">
+                        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                            <i class="fa fa-star text-warning mr-2"></i> 最终排名
+                        </h2>
+                        <div class="space-y-3" id="ranking-list">
+                            <!-- 排名会通过JS动态生成 -->
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-gray-100">
+                            <button id="export-results-btn" class="btn btn-primary w-full">
+                                <i class="fa fa-download mr-2"></i> 导出结果
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 右侧图表和详情 -->
+                <div class="lg:col-span-2">
+                    <div class="card mb-8">
+                        <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                            <i class="fa fa-bar-chart text-primary mr-2"></i> 评分统计图表
+                        </h2>
+                        <div>
+                            <canvas id="results-chart" height="350"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                            <i class="fa fa-list-alt text-primary mr-2"></i> 详细评分数据
+                        </h2>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead>
+                                    <tr>
+                                        <th class="px-4 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tl-lg">建议ID</th>
+                                        <th class="px-4 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">质量合规平均分</th>
+                                        <th class="px-4 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">费用降低平均分</th>
+                                        <th class="px-4 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">综合得分</th>
+                                        <th class="px-4 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider rounded-tr-lg">评分人数</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="results-table">
+                                    <!-- 表格数据会通过JS动态生成 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 提示框 -->
+    <div id="toast" class="fixed bottom-6 right-6 px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all-300 flex items-center z-50">
+        <i class="mr-2 text-lg"></i>
+        <span></span>
+    </div>
+
+    <script>
+        // 全局变量
+        let currentUser = null;
+        let isAdmin = false;
+        let currentSuggestionIndex = 0;
+        let chart = null;
+        
+        // 密码设置（仅代码中可见）
+        const JUDGE_PASSWORD = "123456";
+        const ADMIN_PASSWORD = "qazcp123456";
+        
+        // 建议数据 - 12个入围建议
+        const suggestions = [
+            { id: 1, title: "建议 #1", description: "这是第1个入围建议的详细描述内容，评委需要根据质量合规提升和费用降低两个维度进行评分。" },
+            { id: 2, title: "建议 #2", description: "这是第2个入围建议的详细描述内容，该建议在流程优化方面提出了创新性想法。" },
+            { id: 3, title: "建议 #3", description: "这是第3个入围建议的详细描述内容，主要关注产品质量提升和客户满意度改善。" },
+            { id: 4, title: "建议 #4", description: "这是第4个入围建议的详细描述内容，提出了多项成本控制和资源优化方案。" },
+            { id: 5, title: "建议 #5", description: "这是第5个入围建议的详细描述内容，涉及合规流程改进和风险控制措施。" },
+            { id: 6, title: "建议 #6", description: "这是第6个入围建议的详细描述内容，关注供应链优化和物流效率提升。" },
+            { id: 7, title: "建议 #7", description: "这是第7个入围建议的详细描述内容，提出了员工培训和技能提升计划。" },
+            { id: 8, title: "建议 #8", description: "这是第8个入围建议的详细描述内容，涉及环保措施和可持续发展策略。" },
+            { id: 9, title: "建议 #9", description: "这是第9个入围建议的详细描述内容，关注客户服务流程优化和响应速度提升。" },
+            { id: 10, title: "建议 #10", description: "这是第10个入围建议的详细描述内容，提出了技术创新和数字化转型方案。" },
+            { id: 11, title: "建议 #11", description: "这是第11个入围建议的详细描述内容，涉及安全管理和事故预防措施。" },
+            { id: 12, title: "建议 #12", description: "这是第12个入围建议的详细描述内容，关注市场拓展和品牌影响力提升。" }
+        ];
+        
+        // 从本地存储加载评分数据或初始化
+        let ratingsData = JSON.parse(localStorage.getItem('selectionRatings')) || {};
+        
+        // DOM元素
+        const loginPage = document.getElementById('login-page');
+        const ratingPage = document.getElementById('rating-page');
+        const completePage = document.getElementById('complete-page');
+        const resultsPage = document.getElementById('results-page');
+        const toast = document.getElementById('toast');
+        
+        // 登录相关元素
+        const loginNameInput = document.getElementById('login-name');
+        const loginPasswordInput = document.getElementById('login-password');
+        const toggleAuthBtn = document.getElementById('toggle-auth');
+        const loginBtn = document.getElementById('login-btn');
+        const loginError = document.getElementById('login-error');
+        
+        // 评分页面相关元素
+        const suggestionTitle = document.getElementById('suggestion-title');
+        const suggestionId = document.getElementById('suggestion-id');
+        const suggestionDescription = document.getElementById('suggestion-description');
+        const qualityScoreInput = document.getElementById('quality-score');
+        const qualityScoreDisplay = document.getElementById('quality-score-display');
+        const costScoreInput = document.getElementById('cost-score');
+        const costScoreDisplay = document.getElementById('cost-score-display');
+        const commentInput = document.getElementById('comment');
+        const nextBtn = document.getElementById('next-btn');
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+        const progressSteps = document.getElementById('progress-steps');
+        const currentUserEl = document.getElementById('current-user').querySelector('span');
+        const logoutBtn = document.getElementById('logout-btn');
+        
+        // 完成页面相关元素
+        const completeUserEl = document.getElementById('complete-user').querySelector('span');
+        const completeLogoutBtn = document.getElementById('complete-logout-btn');
+        const completeTimeEl = document.getElementById('complete-time');
+        const adminSection = document.getElementById('admin-section');
+        const viewResultsBtn = document.getElementById('view-results-btn');
+        
+        // 结果页面相关元素
+        const rankingList = document.getElementById('ranking-list');
+        const resultsTable = document.getElementById('results-table');
+        const resultsChart = document.getElementById('results-chart');
+        const resultsLogoutBtn = document.getElementById('results-logout-btn');
+        const backToCompleteBtn = document.getElementById('back-to-complete-btn');
+        const exportResultsBtn = document.getElementById('export-results-btn');
+        
+        // 初始化
+        function init() {
+            // 生成进度步骤
+            generateProgressSteps();
+            
+            // 绑定事件
+            bindEvents();
+        }
+        
+        // 生成进度步骤
+        function generateProgressSteps() {
+            progressSteps.innerHTML = '';
+            suggestions.forEach((_, index) => {
+                const step = document.createElement('div');
+                step.className = `progress-step ${index === 0 ? 'bg-primary text-white' : 'bg-gray-200 text-gray-600'}`;
+                step.dataset.index = index + 1;
+                step.textContent = index + 1;
+                progressSteps.appendChild(step);
+            });
+        }
+        
+        // 更新进度显示
+        function updateProgress() {
+            const progress = ((currentSuggestionIndex + 1) / suggestions.length) * 100;
+            progressBar.style.width = `${progress}%`;
+            progressText.textContent = `${currentSuggestionIndex + 1}/${suggestions.length}`;
+            
+            // 更新步骤指示器
+            document.querySelectorAll('.progress-step').forEach((step, index) => {
+                if (index < currentSuggestionIndex) {
+                    step.className = 'progress-step bg-success text-white';
+                    step.innerHTML = '<i class="fa fa-check"></i>';
+                } else if (index === currentSuggestionIndex) {
+                    step.className = 'progress-step bg-primary text-white';
+                    step.textContent = index + 1;
+                } else {
+                    step.className = 'progress-step bg-gray-200 text-gray-600';
+                    step.textContent = index + 1;
+                }
+            });
+        }
+        
+        // 加载当前建议
+        function loadCurrentSuggestion() {
+            const suggestion = suggestions[currentSuggestionIndex];
+            suggestionTitle.textContent = suggestion.title;
+            suggestionId.textContent = `ID: ${suggestion.id.toString().padStart(3, '0')}`;
+            suggestionDescription.textContent = suggestion.description;
+            
+            // 重置评分控件
+            qualityScoreInput.value = 5;
+            qualityScoreDisplay.textContent = 5;
+            costScoreInput.value = 5;
+            costScoreDisplay.textContent = 5;
+            commentInput.value = '';
+            
+            // 更新进度
+            updateProgress();
+        }
+        
+        // 登录处理
+        function handleLogin() {
+            const name = loginNameInput.value.trim();
+            const password = loginPasswordInput.value.trim();
+            
+            if (!name) {
+                showToast('请输入姓名', 'error');
+                return;
+            }
+            
+            // 验证密码
+            if (password === ADMIN_PASSWORD) {
+                // 管理员登录
+                currentUser = name;
+                isAdmin = true;
+                proceedAfterLogin(true);
+            } else if (password === JUDGE_PASSWORD) {
+                // 评委登录
+                currentUser = name;
+                isAdmin = false;
+                
+                // 检查是否已完成所有评分
+                if (ratingsData[name] && ratingsData[name].completed && 
+                    Object.keys(ratingsData[name].ratings).length === suggestions.length) {
+                    showCompletePage();
+                } else {
+                    // 初始化评委数据
+                    if (!ratingsData[name]) {
+                        ratingsData[name] = {
+                            ratings: {},
+                            completed: false,
+                            completedTime: null
+                        };
+                    }
+                    
+                    // 找到第一个未评分的建议
+                    let firstUnratedIndex = 0;
+                    const userRatings = ratingsData[name].ratings;
+                    
+                    for (let i = 0; i < suggestions.length; i++) {
+                        if (!userRatings[suggestions[i].id]) {
+                            firstUnratedIndex = i;
+                            break;
+                        }
+                        // 如果所有建议都已评分，直接显示完成页面
+                        if (i === suggestions.length - 1) {
+                            showCompletePage();
+                            return;
+                        }
+                    }
+                    
+                    currentSuggestionIndex = firstUnratedIndex;
+                    proceedAfterLogin(false);
+                }
+            } else {
+                // 密码错误
+                loginError.classList.remove('hidden');
+                setTimeout(() => {
+                    loginError.classList.add('hidden');
+                }, 3000);
+            }
+        }
+        
+        // 登录后处理
+        function proceedAfterLogin(isAdminDirect) {
+            // 保存用户信息
+            localStorage.setItem('currentUser', currentUser);
+            localStorage.setItem('isAdmin', isAdmin);
+            
+            // 更新UI
+            currentUserEl.textContent = currentUser;
+            completeUserEl.textContent = currentUser;
+            
+            // 显示相应页面
+            loginPage.classList.add('hidden');
+            
+            if (isAdmin && isAdminDirect) {
+                showCompletePage();
+            } else {
+                ratingPage.classList.remove('hidden');
+                // 加载当前建议
+                loadCurrentSuggestion();
+            }
+            
+            showToast(`欢迎，${currentUser}！`, 'success');
+        }
+        
+        // 显示完成页面
+        function showCompletePage() {
+            loginPage.classList.add('hidden');
+            ratingPage.classList.add('hidden');
+            resultsPage.classList.add('hidden');
+            completePage.classList.remove('hidden');
+            
+            // 设置完成时间
+            const userData = ratingsData[currentUser];
+            if (userData && userData.completedTime) {
+                completeTimeEl.textContent = new Date(userData.completedTime).toLocaleString();
+            } else {
+                completeTimeEl.textContent = new Date().toLocaleString();
+            }
+            
+            // 如果是管理员，显示查看结果按钮
+            if (isAdmin) {
+                adminSection.classList.remove('hidden');
+            } else {
+                adminSection.classList.add('hidden');
+            }
+        }
+        
+        // 提交当前评分
+        function submitCurrentRating() {
+            const suggestion = suggestions[currentSuggestionIndex];
+            const qualityScore = parseFloat(qualityScoreInput.value);
+            const costScore = parseFloat(costScoreInput.value);
+            const comment = commentInput.value.trim();
+            
+            // 保存评分
+            if (!ratingsData[currentUser]) {
+                ratingsData[currentUser] = {
+                    ratings: {},
+                    completed: false,
+                    completedTime: null
+                };
+            }
+            
+            ratingsData[currentUser].ratings[suggestion.id] = {
+                qualityScore: qualityScore,
+                costScore: costScore,
+                comment: comment,
+                timestamp: new Date().toISOString()
+            };
+            
+            // 检查是否完成所有评分
+            if (currentSuggestionIndex === suggestions.length - 1) {
+                ratingsData[currentUser].completed = true;
+                ratingsData[currentUser].completedTime = new Date().toISOString();
+                saveRatingsData();
+                showCompletePage();
+                return;
+            }
+            
+            // 进入下一个建议
+            currentSuggestionIndex++;
+            loadCurrentSuggestion();
+            
+            // 保存数据
+            saveRatingsData();
+            
+            showToast('评分已保存', 'success');
+        }
+        
+        // 保存评分数据到本地存储
+        function saveRatingsData() {
+            localStorage.setItem('selectionRatings', JSON.stringify(ratingsData));
+        }
+        
+        // 计算每个建议的最终得分
+        function calculateFinalScores() {
+            const results = [];
+            
+            suggestions.forEach(suggestion => {
+                // 收集所有评委对该建议的评分
+                const qualityScores = [];
+                const costScores = [];
+                
+                Object.values(ratingsData).forEach(userData => {
+                    const rating = userData.ratings[suggestion.id];
+                    if (rating) {
+                        qualityScores.push(rating.qualityScore);
+                        costScores.push(rating.costScore);
+                    }
+                });
+                
+                // 计算质量合规平均分（去掉一个最高分和最低分）
+                const qualityAvg = calculateAverage(qualityScores);
+                
+                // 计算费用降低平均分（去掉一个最高分和最低分）
+                const costAvg = calculateAverage(costScores);
+                
+                // 计算综合得分（两者的平均值）
+                const finalScore = qualityAvg !== null && costAvg !== null ? (qualityAvg + costAvg) / 2 : null;
+                
+                results.push({
+                    id: suggestion.id,
+                    title: suggestion.title,
+                    qualityAvg: qualityAvg,
+                    costAvg: costAvg,
+                    finalScore: finalScore,
+                    ratingCount: qualityScores.length
+                });
+            });
+            
+            // 按最终得分排序
+            return results.sort((a, b) => (b.finalScore || 0) - (a.finalScore || 0));
+        }
+        
+        // 计算平均分（去掉一个最高分和最低分）
+        function calculateAverage(scores) {
+            if (scores.length === 0) return null;
+            if (scores.length <= 2) {
+                return scores.reduce((sum, score) => sum + score, 0) / scores.length;
+            }
+            
+            // 复制并排序
+            const sortedScores = [...scores].sort((a, b) => a - b);
+            
+            // 去掉最高分和最低分
+            const filteredScores = sortedScores.slice(1, -1);
+            
+            // 计算平均分
+            return filteredScores.reduce((sum, score) => sum + score, 0) / filteredScores.length;
+        }
+        
+        // 显示结果页面
+        function showResultsPage() {
+            const results = calculateFinalScores();
+            
+            // 更新排名列表
+            updateRankingList(results);
+            
+            // 更新结果表格
+            updateResultsTable(results);
+            
+            // 初始化图表
+            initResultsChart(results);
+            
+            // 显示结果页面
+            completePage.classList.add('hidden');
+            resultsPage.classList.remove('hidden');
+        }
+        
+        // 更新排名列表
+        function updateRankingList(results) {
+            rankingList.innerHTML = '';
+            
+            results.forEach((result, index) => {
+                if (result.finalScore === null) return;
+                
+                const rankClass = index === 0 ? 'bg-yellow-500' : 
+                                 index === 1 ? 'bg-gray-400' : 
+                                 index === 2 ? 'bg-orange-600' : 'bg-primary';
+                
+                const item = document.createElement('div');
+                item.className = 'flex items-center p-3 rounded-lg hover:bg-gray-50 transition-all-300';
+                item.innerHTML = `
+                    <div class="flex items-center justify-center w-8 h-8 rounded-full ${rankClass} text-white font-bold mr-3">
+                        ${index + 1}
+                    </div>
+                    <div class="flex-1">
+                        <div class="font-medium text-gray-800">${result.title}</div>
+                        <div class="text-sm text-gray-500">
+                            质量: ${result.qualityAvg.toFixed(1)} | 费用: ${result.costAvg.toFixed(1)}
+                        </div>
+                    </div>
+                    <div class="font-bold text-primary text-lg">${result.finalScore.toFixed(1)}</div>
+                `;
+                
+                rankingList.appendChild(item);
+            });
+        }
+        
+        // 更新结果表格
+        function updateResultsTable(results) {
+            resultsTable.innerHTML = '';
+            
+            results.forEach(result => {
+                if (result.finalScore === null) return;
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="font-medium text-gray-800">${result.title}</div>
+                        <div class="text-xs text-gray-500">ID: ${result.id.toString().padStart(3, '0')}</div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="${getScoreClass(result.qualityAvg)}">${result.qualityAvg.toFixed(1)}</div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="${getScoreClass(result.costAvg)}">${result.costAvg.toFixed(1)}</div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="font-bold text-primary">${result.finalScore.toFixed(1)}</div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="text-sm text-gray-600">${result.ratingCount} 人</div>
+                    </td>
+                `;
+                
+                resultsTable.appendChild(row);
+            });
+        }
+        
+        // 根据分数获取样式类
+        function getScoreClass(score) {
+            if (score >= 8) return 'text-green-600 font-medium';
+            if (score >= 6) return 'text-blue-600';
+            if (score >= 4) return 'text-orange-600';
+            return 'text-red-600';
+        }
+        
+        // 初始化结果图表
+        function initResultsChart(results) {
+            // 销毁现有图表
+            if (chart) {
+                chart.destroy();
+            }
+            
+            const ctx = resultsChart.getContext('2d');
+            
+            // 准备数据
+            const labels = results.map(r => r.title);
+            const qualityData = results.map(r => r.qualityAvg || 0);
+            const costData = results.map(r => r.costAvg || 0);
+            const finalData = results.map(r => r.finalScore || 0);
+            
+            // 创建图表
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '质量合规提升',
+                            data: qualityData,
+                            backgroundColor: 'rgba(59, 130, 246, 0.7)',
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: '费用降低',
+                            data: costData,
+                            backgroundColor: 'rgba(16, 185, 129, 0.7)',
+                            borderColor: 'rgba(16, 185, 129, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: '综合得分',
+                            data: finalData,
+                            backgroundColor: 'rgba(245, 158, 11, 0.7)',
+                            borderColor: 'rgba(245, 158, 11, 1)',
+                            borderWidth: 1,
+                            borderDash: []
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 10,
+                            title: {
+                                display: true,
+                                text: '得分'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 导出结果数据
+        function exportResults() {
+            const results = calculateFinalScores();
+            const now = new Date().toISOString().split('T')[0];
+            
+            // 构建CSV内容
+            let csvContent = "排名,建议ID,建议名称,质量合规平均分,费用降低平均分,综合得分,评分人数\n";
+            
+            results.forEach((result, index) => {
+                if (result.finalScore !== null) {
+                    csvContent += `${index + 1},${result.id},"${result.title}",${result.qualityAvg.toFixed(2)},${result.costAvg.toFixed(2)},${result.finalScore.toFixed(2)},${result.ratingCount}\n`;
+                }
+            });
+            
+            // 添加详细评分数据
+            csvContent += "\n\n详细评分数据:\n";
+            csvContent += "建议ID,评委,质量合规评分,费用降低评分,评分时间,评语\n";
+            
+            suggestions.forEach(suggestion => {
+                Object.entries(ratingsData).forEach(([judge, data]) => {
+                    const rating = data.ratings[suggestion.id];
+                    if (rating) {
+                        const date = new Date(rating.timestamp).toLocaleString();
+                        csvContent += `${suggestion.id},"${judge}",${rating.qualityScore},${rating.costScore},"${date}","${rating.comment.replace(/"/g, '""')}"\n`;
+                    }
+                });
+            });
+            
+            // 创建下载链接
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `评选结果汇总_${now}.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        // 显示提示框
+        function showToast(message, type = 'info') {
+            const icon = toast.querySelector('i');
+            const text = toast.querySelector('span');
+            
+            // 设置样式
+            toast.className = 'fixed bottom-6 right-6 px-6 py-3 rounded-lg shadow-lg transform translate-y-0 opacity-100 transition-all-300 flex items-center z-50';
+            text.textContent = message;
+            
+            if (type === 'success') {
+                toast.classList.add('bg-success', 'text-white');
+                icon.className = 'mr-2 text-lg fa fa-check-circle';
+            } else if (type === 'error') {
+                toast.classList.add('bg-danger', 'text-white');
+                icon.className = 'mr-2 text-lg fa fa-exclamation-circle';
+            } else if (type === 'warning') {
+                toast.classList.add('bg-warning', 'text-white');
+                icon.className = 'mr-2 text-lg fa fa-exclamation-triangle';
+            } else {
+                toast.classList.add('bg-primary', 'text-white');
+                icon.className = 'mr-2 text-lg fa fa-info-circle';
+            }
+            
+            // 3秒后隐藏
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+        
+        // 退出登录
+        function logout() {
+            currentUser = null;
+            isAdmin = false;
+            currentSuggestionIndex = 0;
+            
+            localStorage.removeItem('currentUser');
+            localStorage.removeItem('isAdmin');
+            
+            // 重置表单
+            loginNameInput.value = '';
+            loginPasswordInput.value = '';
+            
+            // 显示登录页面
+            loginPage.classList.remove('hidden');
+            ratingPage.classList.add('hidden');
+            completePage.classList.add('hidden');
+            resultsPage.classList.add('hidden');
+        }
+        
+        // 绑定事件
+        function bindEvents() {
+            // 登录相关事件
+            loginBtn.addEventListener('click', handleLogin);
+            
+            // 按Enter键登录
+            loginPasswordInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    handleLogin();
+                }
+            });
+            
+            // 切换密码可见性
+            toggleAuthBtn.addEventListener('click', () => {
+                const type = loginPasswordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+                loginPasswordInput.setAttribute('type', type);
+                toggleAuthBtn.innerHTML = type === 'password' ? 
+                    '<i class="fa fa-eye-slash text-gray-600"></i>' : 
+                    '<i class="fa fa-eye text-gray-600"></i>';
+            });
+            
+            // 评分相关事件
+            qualityScoreInput.addEventListener('input', () => {
+                qualityScoreDisplay.textContent = parseFloat(qualityScoreInput.value).toFixed(1);
+            });
+            
+            costScoreInput.addEventListener('input', () => {
+                costScoreDisplay.textContent = parseFloat(costScoreInput.value).toFixed(1);
+            });
+            
+            nextBtn.addEventListener('click', submitCurrentRating);
+            
+            // 退出登录事件
+            logoutBtn.addEventListener('click', logout);
+            completeLogoutBtn.addEventListener('click', logout);
+            resultsLogoutBtn.addEventListener('click', logout);
+            
+            // 管理员相关事件
+            viewResultsBtn.addEventListener('click', showResultsPage);
+            backToCompleteBtn.addEventListener('click', showCompletePage);
+            exportResultsBtn.addEventListener('click', exportResults);
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
